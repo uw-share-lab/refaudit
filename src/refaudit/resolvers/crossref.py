@@ -16,7 +16,7 @@ from typing import Any
 
 from ..http import HttpError, TransportError
 from ..models import Entry, Found, NotFound, Outcome, Record, Unavailable
-from ..normalize import clean_doi
+from ..normalize import clean_doi, strip_tex
 from .base import HttpResolver, RateSpec
 
 API = "https://api.crossref.org"
@@ -96,7 +96,7 @@ class CrossrefTitle(HttpResolver):
     def resolve(self, entry: Entry) -> Outcome:
         query = urllib.parse.urlencode(
             {
-                "query.bibliographic": entry.title[:300],
+                "query.bibliographic": strip_tex(entry.title)[:300],
                 "rows": 3,
                 "select": "DOI,title,author,issued,published-print,published-online,created,URL",
             }

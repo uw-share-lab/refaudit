@@ -19,6 +19,7 @@ from typing import Any
 
 from ..http import HttpError, TransportError
 from ..models import Entry, Found, NotFound, Outcome, Record, Unavailable
+from ..normalize import strip_tex
 from .base import HttpResolver, RateSpec
 
 API = "https://dblp.org/search/publ/api"
@@ -72,7 +73,7 @@ class Dblp(HttpResolver):
 
     def resolve(self, entry: Entry) -> Outcome:
         query = urllib.parse.urlencode(
-            {"q": entry.title[:200], "format": "json", "h": 3}
+            {"q": strip_tex(entry.title)[:200], "format": "json", "h": 3}
         )
         try:
             payload = self.http.get(f"{API}?{query}").json()
