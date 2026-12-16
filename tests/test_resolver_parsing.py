@@ -289,3 +289,23 @@ def test_openalex_parses_a_real_arxiv_response():
     assert isinstance(out, Found)
     assert out.record.title == "Attention Is All You Need"
     assert out.record.first_author_surname == "Vaswani"
+
+
+# --- what a title search sends ---------------------------------------------
+
+@pytest.mark.parametrize("resolver_cls", [CrossrefTitle, Dblp, OpenAlex, OpenLibrary])
+def test_a_title_search_does_not_send_bibtex_braces(resolver_cls):
+    """BibTeX protects capitals with braces, and the ACL Anthology exports
+    titles that way. The services split the word at the brace, so OpenAlex
+    found nothing for "A Corpus of {T}urkish Offensive Language on Social
+    Media" and exactly that paper once the braces were gone. The entry was
+    reported UNVERIFIED although the index held it."""
+    r = resolver_cls(contact_email=EMAIL)
+    seen = _capture_urls(r)
+    r.resolve(_entry(title="A Corpus of {T}urkish Offensive Language on Social Media",
+                     entry_type="inproceedings"))
+
+    assert seen, "no request was made at all"
+    query = urllib.parse.unquote("".join(seen))
+    assert "{" not in query and "}" not in query, query
+    assert "Turkish" in query, query
