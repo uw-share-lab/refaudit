@@ -39,9 +39,18 @@ def _record(msg: dict[str, Any]) -> Record:
     if authors:
         surname = (authors[0].get("family") or "").strip()
     titles = msg.get("title") or []
+    subtitles = msg.get("subtitle") or []
+
+    title = (titles[0] if titles else "").strip()
+    subtitle = (subtitles[0] if subtitles else "").strip()
+
+    if title and subtitle and not title.casefold().endswith(
+        f": {subtitle}".casefold()
+    ):
+        title = f"{title}: {subtitle}"
     return Record(
         source="crossref",
-        title=(titles[0] if titles else "").strip(),
+        title=title,
         year=_year(msg),
         first_author_surname=surname,
         doi=(msg.get("DOI") or "").lower(),
