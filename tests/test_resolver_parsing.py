@@ -108,6 +108,17 @@ def test_crossref_does_not_duplicate_subtitle():
     assert _record(metadata).title == "Example Paper: A Case Study"
 
 
+def test_crossref_strips_trailing_colon_before_appending_subtitle():
+    from refaudit.resolvers.crossref import _record
+
+    metadata = {
+        "title": ["Example Paper:"],
+        "subtitle": ["A Case Study"],
+    }
+
+    assert _record(metadata).title == "Example Paper: A Case Study"
+
+
 def test_datacite_doi_parses_a_real_record():
     r = _serve(DataCiteDoi(contact_email=EMAIL), "datacite-doi.json")
     out = r.resolve(_entry(doi="10.48550/arXiv.2005.14165",
@@ -168,6 +179,16 @@ def test_crossref_title_returns_the_top_candidate_verbatim():
     assert isinstance(out, Found)
     assert out.record.title == "1. What is Generative AI?"
     assert out.record.first_author_surname == "Rao"
+
+
+def test_crossref_title_selects_subtitle():
+    r = CrossrefTitle(contact_email=EMAIL)
+    seen = _capture_urls(r)
+    r.resolve(_entry(title="WinoGrande"))
+
+    assert seen
+    params = urllib.parse.parse_qs(urllib.parse.urlsplit(seen[0]).query)
+    assert "subtitle" in params.get("select", [""])[0].split(",")
 
 
 def test_dblp_returns_the_top_candidate_verbatim():
