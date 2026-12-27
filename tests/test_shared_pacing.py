@@ -143,6 +143,19 @@ def test_the_state_file_is_not_world_writable(tmp_path):
     assert not mode & 0o022, f"group/other writable: {oct(mode)}"
 
 
+def test_a_platform_without_fchmod_still_shares_the_pace(tmp_path, monkeypatch):
+    """os.fchmod reached Windows only in Python 3.13. Without it, writing the
+    state raised AttributeError -- not an OSError, so nothing fell back and the
+    first request crashed the run. It must neither crash nor stop sharing."""
+    monkeypatch.delattr("os.fchmod", raising=False)
+    a = _bucket(tmp_path, rate=8.0, capacity=8, name="h")
+    b = _bucket(tmp_path, rate=8.0, capacity=8, name="h")
+
+    a.acquire()
+    a.penalise()
+    assert b.rate == pytest.approx(4.0), "the pace is no longer shared"
+
+
 def test_the_host_name_cannot_escape_the_state_directory(tmp_path):
     """The host comes from a resolver's api_base, so it is not attacker
     controlled -- but a path separator in it must still not write elsewhere."""
