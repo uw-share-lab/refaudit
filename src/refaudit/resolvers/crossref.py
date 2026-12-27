@@ -16,7 +16,7 @@ from typing import Any
 
 from ..http import HttpError, TransportError
 from ..models import Entry, Found, NotFound, Outcome, Record, Unavailable
-from ..normalize import clean_doi, strip_tex
+from ..normalize import clean_doi, fold, strip_tex
 from .base import HttpResolver, RateSpec
 
 API = "https://api.crossref.org"
@@ -39,9 +39,18 @@ def _record(msg: dict[str, Any]) -> Record:
     if authors:
         surname = (authors[0].get("family") or "").strip()
     titles = msg.get("title") or []
+    subtitles = msg.get("subtitle") or []
+
+    title = (titles[0] if titles else "").strip()
+    subtitle = (subtitles[0] if subtitles else "").strip()
+
+    if title and subtitle:
+        ft, fs = fold(title), fold(subtitle)
+        if fs and ft != fs and not ft.endswith(f" {fs}"):
+            title = f"{title.rstrip(':').rstrip()}: {subtitle}"
     return Record(
         source="crossref",
-        title=(titles[0] if titles else "").strip(),
+        title=title,
         year=_year(msg),
         first_author_surname=surname,
         doi=(msg.get("DOI") or "").lower(),
@@ -98,7 +107,7 @@ class CrossrefTitle(HttpResolver):
             {
                 "query.bibliographic": strip_tex(entry.title)[:300],
                 "rows": 3,
-                "select": "DOI,title,author,issued,published-print,published-online,created,URL",
+                "select": "DOI,title,subtitle,author,issued,published-print,published-online,created,URL",
             }
         )
         try:

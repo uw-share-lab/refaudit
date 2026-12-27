@@ -25,8 +25,9 @@ from pathlib import Path
 
 import pytest
 
+from refaudit.checker import Checker
 from refaudit.http import HttpError, Response, TransportError
-from refaudit.models import Entry, Found, NotFound, Unavailable
+from refaudit.models import Entry, Found, NotFound, Unavailable, Verdict
 from refaudit.resolvers import (
     ArxivId,
     CrossrefDoi,
@@ -74,6 +75,49 @@ def test_crossref_doi_parses_a_real_record():
     assert out.record.year == 2020
     assert out.record.doi == "10.1145/3313831.3376727"
 
+def test_crossref_doi_preserves_subtitle():
+    title = "WinoGrande: an adversarial winograd schema challenge at scale"
+    r = _serve(CrossrefDoi(contact_email=EMAIL), "crossref-winogrande.json")
+    out = r.resolve(_entry(doi="10.1145/3474381", title=title))
+
+    assert isinstance(out, Found)
+    assert out.record.title == title
+
+@pytest.mark.parametrize(
+    "subtitles",
+    [None, [], [""], ["   "]],
+)
+def test_crossref_empty_subtitle(subtitles):
+    from refaudit.resolvers.crossref import _record
+
+    metadata = {
+        "title": ["Example Paper"],
+        "subtitle": subtitles,
+    }
+
+    assert _record(metadata).title == "Example Paper"
+
+def test_crossref_does_not_duplicate_subtitle():
+    from refaudit.resolvers.crossref import _record
+
+    metadata = {
+        "title": ["Example Paper: A Case Study"],
+        "subtitle": ["A Case Study"],
+    }
+
+    assert _record(metadata).title == "Example Paper: A Case Study"
+
+
+def test_crossref_strips_trailing_colon_before_appending_subtitle():
+    from refaudit.resolvers.crossref import _record
+
+    metadata = {
+        "title": ["Example Paper:"],
+        "subtitle": ["A Case Study"],
+    }
+
+    assert _record(metadata).title == "Example Paper: A Case Study"
+
 
 def test_datacite_doi_parses_a_real_record():
     r = _serve(DataCiteDoi(contact_email=EMAIL), "datacite-doi.json")
@@ -103,6 +147,23 @@ def test_doi_content_negotiation_parses_real_csl():
     assert out.record.title.startswith("What is AI Literacy?")
     assert out.record.first_author_surname == "Long"
 
+def test_crossref_subtitle_citation_verdict():
+    title = "WinoGrande: an adversarial winograd schema challenge at scale"
+    resolver = _serve(
+        CrossrefDoi(contact_email=EMAIL),
+        "crossref-winogrande.json",
+    )
+    entry = _entry(
+        doi="10.1145/3474381",
+        title=title,
+        author="Sakaguchi, Keisuke",
+        year="2021",
+    )
+
+    result = Checker([resolver]).check(entry)
+
+    assert result.verdict is Verdict.OK
+
 
 # --- title searches ---------------------------------------------------------
 #
@@ -118,6 +179,16 @@ def test_crossref_title_returns_the_top_candidate_verbatim():
     assert isinstance(out, Found)
     assert out.record.title == "1. What is Generative AI?"
     assert out.record.first_author_surname == "Rao"
+
+
+def test_crossref_title_selects_subtitle():
+    r = CrossrefTitle(contact_email=EMAIL)
+    seen = _capture_urls(r)
+    r.resolve(_entry(title="WinoGrande"))
+
+    assert seen
+    params = urllib.parse.parse_qs(urllib.parse.urlsplit(seen[0]).query)
+    assert "subtitle" in params.get("select", [""])[0].split(",")
 
 
 def test_dblp_returns_the_top_candidate_verbatim():
