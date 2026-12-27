@@ -244,7 +244,12 @@ class SharedTokenBucket(TokenBucket):
         payload = json.dumps({"schema": STATE_SCHEMA, **state})
         fd, tmp = tempfile.mkstemp(dir=str(self._dir), suffix=".tmp")
         try:
-            os.fchmod(fd, 0o600)        # nobody else's business, and nobody else's to edit
+            # os.fchmod is missing on Windows before Python 3.13, and Windows
+            # has no mode bits for it to set anyway: the state is private there
+            # because the user's own %LOCALAPPDATA% is. Unguarded, the
+            # AttributeError got past every OSError fallback and ended the run.
+            if hasattr(os, "fchmod"):
+                os.fchmod(fd, 0o600)    # nobody else's business, and nobody else's to edit
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 fh.write(payload)
             os.replace(tmp, self._state)

@@ -18,7 +18,7 @@ from typing import Any
 
 from ..http import HttpError, TransportError
 from ..models import Entry, Found, NotFound, Outcome, Record, Unavailable
-from ..normalize import clean_arxiv_id, clean_doi
+from ..normalize import clean_arxiv_id, clean_doi, strip_tex
 from .base import HttpResolver, RateSpec
 
 API = "https://api.openalex.org/works"
@@ -136,7 +136,7 @@ class OpenAlex(HttpResolver):
             if isinstance(problem, Unavailable):
                 return problem
 
-        title = entry.title.strip()
+        title = strip_tex(entry.title).strip()
         if title:
             q = urllib.parse.urlencode(
                 {"filter": f"title.search:{title[:200]}",

@@ -16,7 +16,7 @@ from typing import Any
 
 from ..http import HttpError, TransportError
 from ..models import Entry, Found, NotFound, Outcome, Record, Unavailable
-from ..normalize import clean_doi
+from ..normalize import clean_doi, strip_tex
 from .base import HttpResolver, RateSpec
 
 API = "https://openlibrary.org/search.json"
@@ -67,7 +67,7 @@ class OpenLibrary(HttpResolver):
 
     def resolve(self, entry: Entry) -> Outcome:
         query = urllib.parse.urlencode({
-            "q": entry.title[:200],
+            "q": strip_tex(entry.title)[:200],
             "limit": 3,
             "fields": "title,author_name,first_publish_year,key",
         })
